@@ -180,6 +180,14 @@ The model is cached in memory. Database connections are read-only and closed aft
 
 **Rejected:** Mixing data analysis into the commuter page or including synthetic rows in real statistics.
 
+## 21. Evaluate saved models on later journeys
+
+**Choice:** Evaluate a model only on labelled examples from journeys that started after its training time.
+
+**Why:** This tests the saved artifact on observations it could not have seen during training. We report several error metrics and compare them with a median baseline.
+
+**Rejected:** Using training rows as proof of accuracy or relying on one metric without row-level predictions.
+
 ## Work left for later
 
 - Compare predictions with the official timetable.

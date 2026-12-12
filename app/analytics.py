@@ -1,8 +1,10 @@
+import json
+import re
 from datetime import datetime, timezone
 
 from flask import Flask, jsonify, send_from_directory
 
-from .core import connect_readonly, parse_time
+from .core import DATA, connect_readonly, parse_time
 
 
 app = Flask(__name__, static_folder='../static')
@@ -11,6 +13,48 @@ app = Flask(__name__, static_folder='../static')
 @app.get('/')
 def index():
     return send_from_directory(app.static_folder, 'analytics.html')
+
+
+@app.get('/evaluation')
+def evaluation_page():
+    return send_from_directory(app.static_folder, 'evaluation.html')
+
+
+@app.get('/api/evaluations')
+def evaluations():
+    reports = []
+    directory = DATA / 'evaluations'
+    if directory.exists():
+        for path in directory.glob('*_evaluation.json'):
+            try:
+                payload = json.loads(path.read_text(encoding='utf-8'))
+                reports.append({
+                    'model_label': payload['model_label'],
+                    'training_source': payload.get('training_source'),
+                    'model_trained_at': payload.get('model_trained_at'),
+                    'evaluation_end': payload.get('evaluation_end'),
+                    'evaluation_examples': payload.get('evaluation_examples'),
+                    'evaluation_journeys': payload.get('evaluation_journeys'),
+                    'evaluation_type': payload.get('evaluation_type'),
+                    'mae_seconds': payload.get('model_metrics', {}).get('mae_seconds'),
+                })
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+    reports.sort(key=lambda report: report.get('evaluation_end') or '', reverse=True)
+    return jsonify(reports=reports)
+
+
+@app.get('/api/evaluations/<label>')
+def evaluation(label):
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+', label):
+        return jsonify(error='Invalid model label.'), 400
+    path = DATA / 'evaluations' / f'{label}_evaluation.json'
+    if not path.exists():
+        return jsonify(error='Evaluation report not found.'), 404
+    try:
+        return jsonify(json.loads(path.read_text(encoding='utf-8')))
+    except (OSError, ValueError):
+        return jsonify(error='Evaluation report is invalid.'), 500
 
 
 @app.get('/api/analytics')

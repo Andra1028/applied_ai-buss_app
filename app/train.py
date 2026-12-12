@@ -33,7 +33,7 @@ def samples(db, source, radius):
                 if row['nearest_stop_sequence'] > stop['sequence']: continue
                 seconds = (arrival - parse_time(row['observed_at'])).total_seconds()
                 if 0 < seconds <= 7200:
-                    result.append((row['journey_id'], row['observed_at'], features(row, stop), seconds))
+                    result.append((row['journey_id'], row['observed_at'], features(row, stop), seconds, stop['stop_id']))
     return result
 
 

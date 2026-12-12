@@ -17,6 +17,12 @@ services:
     env_file: .env
     volumes: ["./data:/data"]
     profiles: ["tools"]
+  evaluator:
+    build: .
+    command: python -m app.evaluate
+    env_file: .env
+    volumes: ["./data:/data"]
+    profiles: ["tools"]
   web:
     build: .
     command: gunicorn --workers 2 --threads 4 --timeout 30 --bind 0.0.0.0:8080 --access-logfile - app.web:app

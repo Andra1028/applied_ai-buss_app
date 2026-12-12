@@ -31,6 +31,41 @@ Retraining is not scheduled automatically. You can run it from Task Scheduler or
 
 Review the report, update `MODEL_LABEL` in `.env`, and recreate the web service as shown above. Data remains available after the containers stop. Do not delete the `data/` directory.
 
+## Model evaluation
+
+Training reports contain a chronological holdout MAE and a median baseline. A separate evaluator provides a stronger out-of-time check for any saved model:
+
+```powershell
+.\evaluate-model.ps1 -Label model_cool_2
+```
+
+The default `Auto` mode uses labelled journeys that started after the model's training time. If none are available yet, it falls back to the latest 20% of chronological journeys that were excluded from model fitting during training. The evaluator does not retrain the model.
+
+You can select the behavior explicitly:
+
+```powershell
+.\evaluate-model.ps1 -Label model_cool_2 -Mode PostTraining
+.\evaluate-model.ps1 -Label model_cooler -Mode Holdout
+```
+
+`PostTraining` is the strongest check because it uses data collected later. `Holdout` is useful immediately after training a model, before new complete arrival labels have accumulated. The evaluator reports:
+
+- mean absolute error (MAE)
+- root mean squared error (RMSE)
+- median and 90th-percentile absolute error
+- prediction bias
+- R-squared
+- the percentage of predictions within 30, 60, and 120 seconds
+- improvement over a constant median baseline built from pre-training examples
+
+The full report is written to `data/evaluations/<label>_evaluation.json`. Row-level targets, predictions, and errors are written to `data/evaluations/<label>_predictions.csv`. Per-journey metrics in the JSON file help reveal journeys where the model performs poorly.
+
+After starting the application, open http://127.0.0.1:8081/evaluation to explore the generated reports. The evaluation dashboard shows model and baseline errors, threshold accuracy, bias, R-squared, coverage, and journey-level results. If several evaluated models exist, select one from the report list.
+
+The saved `model_cool_2` report demonstrates a large MAE improvement over its median baseline on post-training journeys. Read the current values from the report or dashboard. They can change when the evaluator is run again after collecting more labelled observations.
+
+These metrics measure performance against arrival labels derived from the 50-metre GPS rule. They do not prove exact physical arrival times and do not compare the model with the official timetable.
+
 ## Synthetic data
 
 `docker compose run --rm synthetic` generates synthetic journeys using the real stops imported from GTFS.
@@ -107,6 +142,7 @@ Run these commands from the project directory after configuring `.env` and start
 .\generate-synthetic.ps1 -Journeys 100 -Days 14 -Seed 42
 .\train-model.ps1 -Source synthetic -Label synthetic_1
 .\train-model.ps1 -Source real -Label model_1.0 -ArrivalRadius 50
+.\evaluate-model.ps1 -Label model_1.0 # Evaluate on journeys collected after training
 .\run-app.ps1 -ModelLabel model_1.0    # Start the collector and UI with the selected model
 ```
 

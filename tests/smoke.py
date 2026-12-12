@@ -1,4 +1,4 @@
-import os, tempfile, zipfile
+import os, tempfile, zipfile, json
 from pathlib import Path
 root = tempfile.mkdtemp(prefix='bus-test-')
 os.environ['DATA_DIR'] = root
@@ -30,4 +30,19 @@ synth()
 from app.train import main as train
 train()
 assert (Path(root)/'models/test.joblib').exists()
-print('OK: GTFS filtering, dedup per vehicle, synthetic generation and training')
+
+# Add a complete journey after training. The evaluator must treat it as unseen,
+# out-of-time data and keep row-level predictions auditable.
+later = datetime.now(timezone.utc) + timedelta(minutes=1)
+assert record(db, 'synthetic', 'eval-v', 't', later, 46.77, 23.58, 12)
+assert record(db, 'synthetic', 'eval-v', 't', later + timedelta(seconds=60), 46.77, 23.59, 12)
+assert record(db, 'synthetic', 'eval-v', 't', later + timedelta(seconds=120), 46.77, 23.60, 12)
+from app.evaluate import main as evaluate
+evaluate()
+evaluation = json.loads((Path(root)/'evaluations/test_evaluation.json').read_text(encoding='utf-8'))
+assert evaluation['evaluation_type'] == 'out_of_time_post_training_journeys'
+assert evaluation['evaluation_journeys'] == 1
+assert evaluation['evaluation_examples'] == 3
+assert 'mae_seconds' in evaluation['model_metrics']
+assert (Path(root)/'evaluations/test_predictions.csv').exists()
+print('OK: GTFS filtering, dedup, synthetic generation, training and out-of-time evaluation')
