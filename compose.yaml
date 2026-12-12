@@ -1,0 +1,47 @@
+services:
+  collector:
+    build: .
+    command: python -m app.collector
+    env_file: .env
+    volumes: ["./data:/data"]
+    restart: unless-stopped
+  synthetic:
+    build: .
+    command: python -m app.synthetic
+    env_file: .env
+    volumes: ["./data:/data"]
+    profiles: ["tools"]
+  trainer:
+    build: .
+    command: python -m app.train
+    env_file: .env
+    volumes: ["./data:/data"]
+    profiles: ["tools"]
+  web:
+    build: .
+    command: gunicorn --workers 2 --threads 4 --timeout 30 --bind 0.0.0.0:8080 --access-logfile - app.web:app
+    env_file: .env
+    environment:
+      MODEL_LABEL: ${MODEL_LABEL:-model_1.0}
+    volumes: ["./data:/data"]
+    ports: ["127.0.0.1:8080:8080"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+  analytics:
+    build: .
+    command: gunicorn --workers 2 --threads 2 --timeout 30 --bind 0.0.0.0:8081 --access-logfile - app.analytics:app
+    env_file: .env
+    volumes: ["./data:/data"]
+    ports: ["127.0.0.1:8081:8081"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/api/analytics', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
